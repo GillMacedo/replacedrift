@@ -193,6 +193,11 @@ func printText(w io.Writer, reports []report) {
 			for _, l := range wrap(f.Message, 76) {
 				fmt.Fprintf(w, "  %s\n", l)
 			}
+			if f.Comment != "" {
+				for _, line := range strings.Split(f.Comment, "\n") {
+					fmt.Fprintf(w, "  // %s\n", line)
+				}
+			}
 			max := 8
 			for j, q := range f.Requirers {
 				if j == max {

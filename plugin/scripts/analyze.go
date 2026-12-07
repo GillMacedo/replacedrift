@@ -35,6 +35,7 @@ type finding struct {
 	Problem   bool
 	Directive string
 	Line      int        `json:",omitempty"`
+	Comment   string     `json:",omitempty"`
 	Module    string     // the replaced or excluded module
 	Selected  string     `json:",omitempty"` // version the graph selects
 	Builds    string     `json:",omitempty"` // what the build uses instead
@@ -65,8 +66,12 @@ func analyze(s *snapshot) report {
 	for _, rep := range s.Edit.Replace {
 		f := s.checkReplace(rep)
 		f.Directive = replaceText(rep)
-		f.Line = lines.find("replace", rep.Old.Path, rep.Old.Version)
+		position := lines.entry("replace", rep.Old.Path, rep.Old.Version)
+		f.Line = position.line
 		f.Problem = problemKinds[f.Kind]
+		if f.Problem {
+			f.Comment = position.comment
+		}
 		r.Findings = append(r.Findings, f)
 	}
 	for _, ex := range s.Edit.Exclude {
@@ -228,16 +233,26 @@ func orNone(v string) string {
 
 // lineIndex maps directives in go.mod text to line numbers. It is only
 // used to point at lines, never to decide anything.
-type lineIndex []struct {
-	verb  string
-	words []string
-	line  int
+type directiveLine struct {
+	verb    string
+	words   []string
+	line    int
+	comment string
 }
+
+type lineIndex []directiveLine
 
 func directiveLines(gomod []byte) lineIndex {
 	var idx lineIndex
 	block := ""
+	var preceding []string
 	for i, raw := range strings.Split(string(gomod), "\n") {
+		if comment, ok := strings.CutPrefix(strings.TrimSpace(raw), "//"); ok {
+			preceding = append(preceding, strings.TrimSpace(comment))
+			continue
+		}
+		comment := strings.Join(preceding, "\n")
+		preceding = nil
 		line := raw
 		if c := strings.Index(line, "//"); c >= 0 {
 			line = line[:c]
@@ -251,22 +266,14 @@ func directiveLines(gomod []byte) lineIndex {
 				block = ""
 				continue
 			}
-			idx = append(idx, struct {
-				verb  string
-				words []string
-				line  int
-			}{block, unquote(w), i + 1})
+			idx = append(idx, directiveLine{block, unquote(w), i + 1, comment})
 			continue
 		}
 		if len(w) == 2 && w[1] == "(" {
 			block = w[0]
 			continue
 		}
-		idx = append(idx, struct {
-			verb  string
-			words []string
-			line  int
-		}{w[0], unquote(w[1:]), i + 1})
+		idx = append(idx, directiveLine{w[0], unquote(w[1:]), i + 1, comment})
 	}
 	return idx
 }
@@ -280,19 +287,23 @@ func unquote(w []string) []string {
 }
 
 func (idx lineIndex) find(verb, path, version string) int {
+	return idx.entry(verb, path, version).line
+}
+
+func (idx lineIndex) entry(verb, path, version string) directiveLine {
 	for _, d := range idx {
 		if d.verb != verb || len(d.words) == 0 || d.words[0] != path {
 			continue
 		}
 		hasVersion := len(d.words) > 1 && d.words[1] != "=>"
 		if version == "" && !hasVersion {
-			return d.line
+			return d
 		}
 		if version != "" && hasVersion && d.words[1] == version {
-			return d.line
+			return d
 		}
 	}
-	return 0
+	return directiveLine{}
 }
 
 func isIncompatible(v string) bool { return strings.HasSuffix(v, "+incompatible") }

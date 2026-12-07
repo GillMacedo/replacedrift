@@ -124,7 +124,7 @@ A snapshot whose `go mod graph` output lost its last line still parses. `-save` 
 - It runs the go commands with `GOWORK=off` and `GOFLAGS=-mod=readonly`, so it reads each module on its own, as CI and the people who import it see it, and never changes go.mod or go.sum. `go list -m all` needs the go.mod files of every dependency. It downloads them through your `GOPROXY` the first time, or uses the module cache.
 - `-save DIR` writes the three outputs, a copy of go.mod and a `snapshot.json` with their SHA-256 sums. `-load DIR` checks a saved snapshot without running go, for example in a later CI job or on a machine without the module cache.
 - `-fail` exits 1 when a replace is held back or not applied. Notes never fail the run.
-- `-json` prints every finding with its message, the selected version, what the build uses and the requiring modules.
+- `-json` prints every finding with its message, the selected version, what the build uses and the requiring modules. Problematic replacements include an optional `Comment` field for adjacent `//` lines above the directive.
 - Exit code 2 means bad usage or a directory that doesn't exist. **Exit code 3 means a module or snapshot can't be trusted**, with or without `-fail`: a go command failed (go.mod doesn't parse, a go.sum entry is missing, a download failed), an output is empty, binary or cut off, the three outputs don't agree with each other, or a snapshot file doesn't match its SHA-256. It prints why and no result. With `-r`, one such module makes the whole run exit 3.
 
 ## What it reports
@@ -146,7 +146,7 @@ A snapshot whose `go mod graph` output lost its last line still parses. `-save` 
 
 ## Limits
 
-- **It checks directives, not code.** A held-back module may still build and pass tests. Whether the older code is wrong for the module that asked for more is for you to decide. Many pins are on purpose, and the tool can't read the reason.
+- **It checks directives, not code.** A held-back module may still build and pass tests. Whether the older code is wrong for the module that asked for more is for you to decide. The report shows adjacent comment lines above a problematic replace when they are available.
 - **Each module is read on its own.** Replaces in a `go.work` file aren't checked, and a replace in a dependency's go.mod has no effect, as in Go itself.
 - **A go.mod cut exactly at the end of a line is still a valid go.mod.** The tool checks the directives that are there. Cuts inside a line or a block make the go command fail, which exits 3.
 - **Snapshots without `snapshot.json` aren't accepted.** Outputs you saved by hand can't be checked for cuts, so make them with `-save`.

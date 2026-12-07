@@ -309,6 +309,38 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
+func TestDirectiveLinesKeepAdjacentReplaceComments(t *testing.T) {
+	gomod := []byte("// Pin until upstream lands the fix\n// See issue 42\nreplace a => a v1.0.0\n\n// Applies to the block\nreplace (\n\t// Temporary pin\n\tb => b v1.0.0\n\tc => c v1.0.0 // inline note\n\t// A detached note\n\n\td => d v1.0.0\n)\n")
+	idx := directiveLines(gomod)
+	for path, want := range map[string]string{
+		"a": "Pin until upstream lands the fix\nSee issue 42", "b": "Temporary pin", "c": "", "d": "",
+	} {
+		if got := idx.entry("replace", path, "").comment; got != want {
+			t.Errorf("%s comment = %q, want %q", path, got, want)
+		}
+	}
+}
+
+func TestHeldBackCommentIsReported(t *testing.T) {
+	dir := filepath.Join(snaps, "cortex")
+	comment := "the v6.0.5851 Prometheus depends on doesn't seem to exist anymore?"
+	code, text := runCLI("-load", dir)
+	if code != 0 || !strings.Contains(text, "// "+comment) {
+		t.Fatalf("exit %d, expected held-back comment in text output:\n%s", code, text)
+	}
+	code, raw := runCLI("-json", "-load", dir)
+	var reports []report
+	if err := json.Unmarshal([]byte(raw), &reports); code != 0 || err != nil || len(reports) != 1 {
+		t.Fatalf("exit %d, could not read JSON report: %v\n%s", code, err, raw)
+	}
+	for _, finding := range reports[0].Findings {
+		if finding.Kind == kindHeldBack && finding.Comment == comment {
+			return
+		}
+	}
+	t.Fatal("held-back comment is missing from JSON output")
+}
+
 func TestDirectiveLines(t *testing.T) {
 	gomod := []byte("module x\n\nreplace a => a v1.0.0 // pin\n\nreplace (\n\tb v1.0.0 => ../b\n\t\"c\" => d v2.0.0\n)\nexclude e v1.0.0\n")
 	idx := directiveLines(gomod)
