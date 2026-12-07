@@ -275,6 +275,17 @@ func TestShopFixedStaysQuiet(t *testing.T) {
 	}
 }
 
+func TestDependencyFreeModuleWithAnEmptyGraph(t *testing.T) {
+	dir, err := filepath.Abs("testdata/no-dependencies")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, text := exitOf(t, "-fail", dir)
+	if code != 0 || !strings.Contains(text, "Nothing to check.") {
+		t.Fatalf("exit %d, output %s", code, text)
+	}
+}
+
 func TestShopSnapshotRoundTrip(t *testing.T) {
 	dir := copyModule(t, "shop")
 	snap := filepath.Join(t.TempDir(), "snap")

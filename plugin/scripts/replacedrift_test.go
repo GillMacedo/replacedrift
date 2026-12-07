@@ -309,6 +309,24 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
+func TestEmptyGraphWithDependenciesIsUntrusted(t *testing.T) {
+	fixture := filepath.Join("..", "..", "examples", "snapshots", "shop")
+	read := func(name string) []byte {
+		data, err := os.ReadFile(filepath.Join(fixture, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	dir := t.TempDir()
+	if err := save(dir, read(editFile), read(listFile), nil, read(gomodFile)); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := runCLI("-fail", "-load", dir); code != exitUntrusted {
+		t.Fatalf("empty graph with dependencies: exit %d, want %d", code, exitUntrusted)
+	}
+}
+
 func TestDirectiveLines(t *testing.T) {
 	gomod := []byte("module x\n\nreplace a => a v1.0.0 // pin\n\nreplace (\n\tb v1.0.0 => ../b\n\t\"c\" => d v2.0.0\n)\nexclude e v1.0.0\n")
 	idx := directiveLines(gomod)
