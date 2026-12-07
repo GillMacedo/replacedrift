@@ -10,9 +10,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -40,6 +42,9 @@ func setup(m *testing.M) (int, error) {
 	defer os.RemoveAll(tmp)
 	examples, _ = filepath.Abs("../examples")
 	bin = filepath.Join(tmp, "replacedrift")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
 	cmd := exec.Command("go", "build", "-o", bin, "./plugin/scripts")
 	cmd.Dir = ".."
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -57,7 +62,12 @@ func setup(m *testing.M) (int, error) {
 		}
 		goEnv = append(goEnv, kv)
 	}
-	goEnv = append(goEnv, "GOPROXY=file://"+filepath.ToSlash(proxy), "GOMODCACHE="+cache, "GOSUMDB=off", "GOTOOLCHAIN=local")
+	proxyPath := filepath.ToSlash(proxy)
+	if runtime.GOOS == "windows" {
+		proxyPath = "/" + proxyPath
+	}
+	proxyURL := url.URL{Scheme: "file", Path: proxyPath}
+	goEnv = append(goEnv, "GOPROXY="+proxyURL.String(), "GOMODCACHE="+cache, "GOSUMDB=off", "GOTOOLCHAIN=local")
 	code := m.Run()
 	// The module cache is read-only on disk, so make it writable to delete.
 	filepath.WalkDir(cache, func(p string, d fs.DirEntry, err error) error {

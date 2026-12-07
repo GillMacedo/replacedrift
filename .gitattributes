@@ -1,1 +1,2 @@
 examples/snapshots/** -text
+examples/modules/** text eol=lf
