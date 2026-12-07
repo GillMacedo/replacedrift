@@ -47,6 +47,8 @@ type modFile struct {
 type listModule struct {
 	Path    string
 	Version string
+	Dir     string
+	GoMod   string
 	Main    bool
 	Replace *listModule
 	Error   *struct{ Err string }

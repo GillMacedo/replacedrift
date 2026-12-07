@@ -309,6 +309,21 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
+func TestLocalReplacementWithNoGoModMetadata(t *testing.T) {
+	rep := editReplace{
+		Old: modVersion{Path: "example.com/lib"},
+		New: modVersion{Path: "../local-lib"},
+	}
+	dir := filepath.Join(t.TempDir(), "local-lib")
+	s := snapshot{selected: map[string]listModule{
+		rep.Old.Path: {Version: "v1.0.0", Replace: &listModule{Dir: dir}},
+	}}
+	finding := s.checkReplace(rep)
+	if finding.Dir != dir || !finding.MissingGoMod || !strings.Contains(finding.Message, "Go reports no go.mod") {
+		t.Errorf("local finding with missing go.mod = %+v", finding)
+	}
+}
+
 func TestDirectiveLines(t *testing.T) {
 	gomod := []byte("module x\n\nreplace a => a v1.0.0 // pin\n\nreplace (\n\tb v1.0.0 => ../b\n\t\"c\" => d v2.0.0\n)\nexclude e v1.0.0\n")
 	idx := directiveLines(gomod)

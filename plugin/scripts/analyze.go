@@ -31,15 +31,17 @@ type requirer struct {
 }
 
 type finding struct {
-	Kind      string
-	Problem   bool
-	Directive string
-	Line      int        `json:",omitempty"`
-	Module    string     // the replaced or excluded module
-	Selected  string     `json:",omitempty"` // version the graph selects
-	Builds    string     `json:",omitempty"` // what the build uses instead
-	Requirers []requirer `json:",omitempty"`
-	Message   string
+	Kind         string
+	Problem      bool
+	Directive    string
+	Line         int        `json:",omitempty"`
+	Module       string     // the replaced or excluded module
+	Selected     string     `json:",omitempty"` // version the graph selects
+	Builds       string     `json:",omitempty"` // what the build uses instead
+	Dir          string     `json:",omitempty"` // absolute directory reported for a local replacement
+	MissingGoMod bool       `json:"-"`
+	Requirers    []requirer `json:",omitempty"`
+	Message      string
 }
 
 type report struct {
@@ -151,6 +153,13 @@ func (s *snapshot) checkReplace(rep editReplace) finding {
 		f.Kind = kindLocal
 		f.Builds = "directory " + rep.New.Path
 		f.Message = fmt.Sprintf("The build uses the directory %s in place of %s %s. Modules that import this one don't get the replacement, and go install with a version refuses modules that have replace directives.", rep.New.Path, rep.Old.Path, m.Version)
+		if m.Replace != nil {
+			f.Dir = m.Replace.Dir
+			f.MissingGoMod = f.Dir != "" && m.Replace.GoMod == ""
+			if f.MissingGoMod {
+				f.Message += " Go reports no go.mod for this directory."
+			}
+		}
 		return f
 	}
 	f.Builds = rep.New.Version

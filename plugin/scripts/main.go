@@ -186,6 +186,9 @@ func printText(w io.Writer, reports []report) {
 					extra = ", graph selects " + f.Selected
 				}
 				fmt.Fprintf(w, "  %s%s%s\n", f.Directive, extra, loc)
+				if f.MissingGoMod {
+					fmt.Fprintf(w, "    Go reports no go.mod for %s\n", f.Dir)
+				}
 				continue
 			}
 			fmt.Fprintln(w)

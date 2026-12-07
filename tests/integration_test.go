@@ -159,6 +159,7 @@ type finding struct {
 	Module    string
 	Selected  string
 	Builds    string
+	Dir       string
 	Requirers []struct{ Module, Wants string }
 }
 
@@ -272,6 +273,31 @@ func TestShopFixedStaysQuiet(t *testing.T) {
 	_, text := exitOf(t, dir)
 	if !strings.Contains(text, "0 replaces, 0 excludes. Nothing to check.") {
 		t.Errorf("text: %s", text)
+	}
+}
+
+func TestLocalReplacementIncludesItsReportedDirectory(t *testing.T) {
+	dir := copyModule(t, "shop")
+	local := filepath.Join(dir, "local-lib")
+	if err := os.Mkdir(local, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(local, "go.mod"), []byte("module example.com/lib\n\ngo 1.20\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("go", "mod", "edit", "-replace=example.com/lib=./local-lib")
+	cmd.Dir = dir
+	cmd.Env = goEnv
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("go mod edit: %v\n%s", err, out)
+	}
+	reports, code, stderr := drift(t, dir)
+	if code != 0 || len(reports) != 1 || !reports[0].Trusted {
+		t.Fatalf("exit %d, %+v, %s", code, reports, stderr)
+	}
+	finding := byKind(reports[0])["local"]
+	if filepath.Clean(finding.Dir) != local {
+		t.Errorf("local Dir = %q, want %q", finding.Dir, local)
 	}
 }
 
