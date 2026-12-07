@@ -117,14 +117,15 @@ A snapshot whose `go mod graph` output lost its last line still parses. `-save` 
 
 ## Usage
 
-    replacedrift [-fail] [-json] [-r] [-save DIR] [MODULE_DIR ...]
-    replacedrift [-fail] [-json] -load SNAPSHOT_DIR
+    replacedrift [-fail] [-json|-markdown] [-r] [-save DIR] [MODULE_DIR ...]
+    replacedrift [-fail] [-json|-markdown] -load SNAPSHOT_DIR
 
 - With no directory it checks the module in the current directory. `-r` checks every module below each directory, skipping `vendor`, `testdata` and hidden folders, for repositories with several go.mod files.
 - It runs the go commands with `GOWORK=off` and `GOFLAGS=-mod=readonly`, so it reads each module on its own, as CI and the people who import it see it, and never changes go.mod or go.sum. `go list -m all` needs the go.mod files of every dependency. It downloads them through your `GOPROXY` the first time, or uses the module cache.
 - `-save DIR` writes the three outputs, a copy of go.mod and a `snapshot.json` with their SHA-256 sums. `-load DIR` checks a saved snapshot without running go, for example in a later CI job or on a machine without the module cache.
 - `-fail` exits 1 when a replace is held back or not applied. Notes never fail the run.
 - `-json` prints every finding with its message, the selected version, what the build uses and the requiring modules.
+- `-markdown` prints a problem list with the requiring modules, followed by a table of notes for use in reviews.
 - Exit code 2 means bad usage or a directory that doesn't exist. **Exit code 3 means a module or snapshot can't be trusted**, with or without `-fail`: a go command failed (go.mod doesn't parse, a go.sum entry is missing, a download failed), an output is empty, binary or cut off, the three outputs don't agree with each other, or a snapshot file doesn't match its SHA-256. It prints why and no result. With `-r`, one such module makes the whole run exit 3.
 
 ## What it reports

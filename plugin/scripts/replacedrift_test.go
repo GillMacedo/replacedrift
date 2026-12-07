@@ -309,6 +309,21 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
+func TestMarkdownReportPreservesFindingsAndFailExit(t *testing.T) {
+	code, output := runCLI("-markdown", "-fail", "-load", filepath.Join("..", "..", "examples", "snapshots", "shop"))
+	if code != exitFindings {
+		t.Fatalf("exit %d, want %d: %s", code, exitFindings, output)
+	}
+	for _, want := range []string{"### Problems", "**held-back** replace example.com/lib", "example.com/b@v1.0.0 requires v1.5.0", "### Notes", "| Kind | Directive | Detail |"} {
+		if !strings.Contains(output, want) {
+			t.Errorf("missing %q in %s", want, output)
+		}
+	}
+	if strings.Index(output, "### Problems") > strings.Index(output, "### Notes") {
+		t.Errorf("notes appeared before problems: %s", output)
+	}
+}
+
 func TestDirectiveLines(t *testing.T) {
 	gomod := []byte("module x\n\nreplace a => a v1.0.0 // pin\n\nreplace (\n\tb v1.0.0 => ../b\n\t\"c\" => d v2.0.0\n)\nexclude e v1.0.0\n")
 	idx := directiveLines(gomod)

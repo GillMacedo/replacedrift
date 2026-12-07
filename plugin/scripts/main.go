@@ -31,13 +31,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	fail := fs.Bool("fail", false, "exit 1 when a replace is held back or not applied")
 	asJSON := fs.Bool("json", false, "print the result as JSON")
+	asMarkdown := fs.Bool("markdown", false, "print the result as Markdown")
 	recursive := fs.Bool("r", false, "check every module below each directory")
 	loadDir := fs.String("load", "", "read a snapshot saved with -save instead of running go")
 	saveDir := fs.String("save", "", "save the go command outputs to this directory, for -load later")
 	showVersion := fs.Bool("version", false, "print the version")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: replacedrift [-fail] [-json] [-r] [-save DIR] [MODULE_DIR ...]")
-		fmt.Fprintln(stderr, "       replacedrift [-fail] [-json] -load SNAPSHOT_DIR")
+		fmt.Fprintln(stderr, "usage: replacedrift [-fail] [-json|-markdown] [-r] [-save DIR] [MODULE_DIR ...]")
+		fmt.Fprintln(stderr, "       replacedrift [-fail] [-json|-markdown] -load SNAPSHOT_DIR")
 		fs.PrintDefaults()
 		fmt.Fprintln(stderr, "exit codes: 0 done, 1 problems found with -fail, 2 usage, 3 input can't be trusted")
 	}
@@ -47,6 +48,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if *showVersion {
 		fmt.Fprintln(stdout, "replacedrift", version)
 		return exitOK
+	}
+	if *asJSON && *asMarkdown {
+		fmt.Fprintln(stderr, "replacedrift: choose either -json or -markdown")
+		return exitUsage
 	}
 	dirs := fs.Args()
 	if *loadDir != "" && (len(dirs) > 0 || *saveDir != "" || *recursive) {
@@ -113,6 +118,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		enc.Encode(reports)
+	} else if *asMarkdown {
+		printMarkdown(stdout, reports)
 	} else {
 		printText(stdout, reports)
 	}
